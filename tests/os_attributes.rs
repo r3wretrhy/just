@@ -209,6 +209,44 @@ fn setting() {
     .success();
 }
 
+/// Windows-only BusyBox shell settings must not replace `sh` on Unix.
+#[test]
+fn windows_shell_settings_are_ignored_on_unix() {
+  if cfg!(windows) {
+    return;
+  }
+
+  let justfile = "
+    [windows]
+    set shell := ['busybox', 'sh', '-cu']
+
+    [windows]
+    set script-interpreter := ['busybox', 'sh', '-eu']
+
+    foo:
+      echo hello
+
+    [script]
+    bar:
+      echo hello
+  ";
+
+  Test::new()
+    .justfile(justfile)
+    .arg("foo")
+    .shell(false)
+    .stdout("hello\n")
+    .stderr("echo hello\n")
+    .success();
+
+  Test::new()
+    .justfile(justfile)
+    .arg("bar")
+    .shell(false)
+    .stdout("hello\n")
+    .success();
+}
+
 #[test]
 fn unexport() {
   Test::new()
