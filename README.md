@@ -140,6 +140,10 @@ PowerShell, launch `just` with `--shell powershell.exe --shell-arg -c`.
 SP1 and later, and `cmd.exe` is quite fiddly, so PowerShell is recommended for
 most Windows users.)
 
+That switches the justfile over to PowerShell syntax. To keep `sh` syntax and
+run the same justfile on Windows and Unix, use a
+[cross-platform shell](#cross-platform-shells) instead.
+
 ### Packages
 
 #### Cross-platform
@@ -3200,6 +3204,73 @@ set shell := ['nu', '-m', 'light', '-c']
 
 *[Nushell](https://github.com/nushell/nushell) was written in Rust, and **has
 cross-platform support for Windows / macOS and Linux**.*
+
+#### Cross-platform Shells
+
+Shell recipes use `sh` syntax. Windows does not ship `sh`, and PowerShell is
+not the same language: `cat` treats newlines and binary data differently, and
+`*` is not expanded as a glob. One extra program can provide an `sh`-like
+shell on every platform, so the same justfile works for contributors who only
+install `just` and that program.
+
+[Deno](https://docs.deno.com/runtime/reference/cli/task/) can evaluate a
+command with its built-in task shell. This does not run JavaScript. Deno
+prints a task line before the command unless `--quiet` is passed, and that
+line would be captured by backticks:
+
+```just
+set shell := ["deno", "task", "--quiet", "--eval"]
+
+docs:
+  cat *.md
+```
+
+The task shell covers commands, pipes, globs, and environment variables. It is
+not a POSIX shell. `set shell` does not apply to shebang recipes or `[script]`
+recipes. With `set positional-arguments`, `just` appends the recipe name and
+arguments after the command string. `sh -c` exposes those as positional
+parameters, but another command may not.
+
+[BusyBox](https://busybox.net/) is one binary that includes `sh` and common
+tools such as `cat`, `rm`, and `grep`. On Windows, the
+[frippery port](https://frippery.org/busybox/) is installed with:
+
+```console
+winget install -e --id frippery.busybox-w32
+```
+
+Keep the default shell on Unix with the `[windows]` attribute. `set shell` is
+used for shell recipes and backticks. `set script-interpreter` is used for
+recipes with an empty `[script]` attribute, which avoids `cygpath` on Windows:
+
+```just
+[windows]
+set shell := ["busybox", "sh", "-cu"]
+
+[windows]
+set script-interpreter := ["busybox", "sh", "-eu"]
+
+docs:
+  cat *.md
+
+[script]
+bundle:
+  cat *.md > dist.md
+  echo done
+```
+
+`set shell` and `set script-interpreter` take a list, not an `if` expression,
+so `if os() == "windows" { ... }` cannot be the whole value. Use `[windows]`
+and `[unix]` when the two platforms need different lists. `set windows-shell`
+still works, but it is deprecated in favor of `[windows]` on `set shell`.
+
+[brush](https://github.com/reubeno/brush) is a shell written in Rust. It can
+be built as one binary with uutils included, which provides both the shell and
+basic Unix tools:
+
+```just
+set shell := ["brush", "-cu"]
+```
 
 Environment Variables
 ---------------------
